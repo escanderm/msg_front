@@ -62,6 +62,7 @@ export const useSocket = () => {
   // Отправка сообщения
   const sendMessage = (data: any) => {
     if (socket.value && isConnected.value) {
+      console.log('🚀 Отправляем через сокет:', data);
       socket.value.emit('sendMessage', data)
     } else {
       console.error('Socket not connected')

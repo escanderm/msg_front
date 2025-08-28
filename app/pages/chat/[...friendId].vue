@@ -1,5 +1,5 @@
 <template>
-  <div v-if="isLoading">Loading...</div>
+  <div v-if="isLoading"><span class="loading loading-bars loading-xl"></span></div>
   <div v-else-if="friend && !isLoading" class="h-full flex flex-col">
     <!-- header -->
     <div class="flex gap-4 items-start mt-2 justify-between p-4 border-b-3 border-base-200 flex-shrink-0">
@@ -24,7 +24,7 @@
         <!-- <div v-if="message.sender.id !== friend.id">{{ message.sender.username }}</div>
         <div v-if="message.sender.id === friend.id">{{ message.receiver.username }}</div>
         <div>{{ message.text }}</div> -->
-        <div v-if="message.sender._id === friend.id">
+        <div v-if="message.sender._id === friend.id || message.sender.id === friend.id">
           <div class="font-medium">
             {{ message.sender.username }}
             <span class="text-xs text-gray-500">@ {{ dayjs(message.createdAt).format('DD.MM.YYYY HH:mm') }}</span>

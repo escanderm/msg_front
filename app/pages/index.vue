@@ -1,36 +1,37 @@
 <template>
   <div class="flex flex-col h-full">
     <div role="tablist" class="tabs tabs-box">
-      <a role="tab" class="tab w-1/2" :class="{ 'tab-active': activeTab === 'friends' }" @click="activeTab = 'friends'"
+      <a
+        role="tab"
+        class="tab w-1/2"
+        :class="{ 'tab-active': activeTab === 'friends' }"
+        @click="store.activeTab = 'friends'"
         >Друзья</a
       >
-      <a role="tab" class="tab w-1/2" :class="{ 'tab-active': activeTab === 'groups' }" @click="activeTab = 'groups'"
+      <a
+        role="tab"
+        class="tab w-1/2"
+        :class="{ 'tab-active': activeTab === 'groups' }"
+        @click="store.activeTab = 'groups'"
         >Группы</a
       >
     </div>
     <div class="mt-8 flex flex-col h-full">
       <FriendsList v-if="activeTab === 'friends'" />
       <GroupsList v-if="activeTab === 'groups'" />
-      {{ messages }}
     </div>
   </div>
 </template>
 <script setup lang="ts">
+  import { useAppStore } from '~/stores/AppModule';
+
   const { getToken } = useToken();
   // Используем socket composable
-  const {
-    isConnected,
-    error,
-    connect,
-    sendMessage,
-    onNewMessage,
-    onMessagesHistory,
-    onFriendStatusChanged,
-    getMessages,
-  } = useSocket();
+  const { connect, onNewMessage, onMessagesHistory } = useSocket();
 
-  const activeTab = ref('friends');
-  const messages = ref<any[]>([]);
+  const store = useAppStore();
+
+  const activeTab = computed(() => store.activeTab);
 
   const token = ref<string | null>(null);
 
@@ -44,11 +45,13 @@
     connect(token.value as string);
     // Подписываемся на события
     onNewMessage((message) => {
-      messages.value.push(message);
+      if (message.group) return;
+      store.showAlert = true;
+      store.alertMessage = message; //`Новое сообщение от ${message.sender.username}`;
     });
 
-    onMessagesHistory((history) => {
-      messages.value = history;
-    });
+    // onMessagesHistory((history) => {
+    //   messages.value = history;
+    // });
   });
 </script>

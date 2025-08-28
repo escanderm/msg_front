@@ -1,8 +1,8 @@
 <template>
-  <div v-if="isLoading">Loading...</div>
+  <div v-if="isLoading"><span class="loading loading-bars loading-xl"></span></div>
   <div v-else-if="group && !isLoading" class="h-full flex flex-col">
     <!-- header -->
-    <div class="flex gap-4 items-start justify-between p-4 border-b-3 border-base-200">
+    <div class="flex gap-4 items-start justify-between p-4 border-b-3 border-base-200 flex-shrink-0">
       <div class="text-sm flex items-center gap-2 cursor-pointer mt-1 flex-shrink-0" @click="$router.back()">
         <Icon name="mdi:arrow-left" class="text-xl text-accent" />
         Назад
@@ -10,24 +10,51 @@
       <div class="flex flex-col items-start gap-2">
         <div class="flex items-center gap-2">
           <div class="text-sm">Chat with group ({{ group.memberCount }})</div>
-          <div class="flex items-center justify-center bg-gray-300 size-8 rounded-full">
+          <div class="flex items-center justify-center bg-gray-300 size-8 rounded-full flex-shrink-0">
             <Icon name="mdi:account-group" class="text-2xl text-accent" />
           </div>
-          <div class="font-medium line-clamp-1">{{ group.name }}</div>
+          <div class="font-medium line-clamp-1 break-all">{{ group.name }}</div>
         </div>
-        <div class="text-sm text-gray-500 text-right w-full line-clamp-1">{{ group.description }}</div>
+        <div class="text-sm text-gray-500 text-right w-full line-clamp-1" v-if="group.description">
+          {{ group.description }}
+        </div>
       </div>
     </div>
     <!-- messages -->
-    <div class="flex-1 flex items-center justify-center">CHAT</div>
+    <div ref="messagesContainer" class="flex-1 flex flex-col items-start justify-start overflow-y-auto p-4 space-y-2">
+      <div v-for="message in messages" :key="message.id" class="flex flex-col space-y-2 w-full">
+        <div v-if="message.sender._id !== currentUserId && message.sender.id !== currentUserId">
+          <div class="font-medium">
+            {{ message.sender.username }}
+            <span class="text-xs text-gray-500">@ {{ dayjs(message.createdAt).format('DD.MM.YYYY HH:mm') }}</span>
+          </div>
+          <div class="bg-accent p-2 rounded-lg text-white rounded-tl-none w-fit">{{ message.text }}</div>
+        </div>
+        <div v-else class="text-right">
+          <div class="font-medium">
+            <span class="text-xs text-gray-500">{{ dayjs(message.createdAt).format('DD.MM.YYYY HH:mm') }} @ </span>
+            you
+          </div>
+          <div class="bg-success p-2 rounded-lg rounded-tr-none w-fit justify-self-end text-black">
+            {{ message.text }}
+          </div>
+        </div>
+      </div>
+    </div>
     <!-- input -->
     <div class="border-t-3 border-base-200 py-4 flex items-center gap-2 w-full">
-      <input type="text" placeholder="Ваше сообщение..." class="input w-full" v-model="newMessage" />
+      <input
+        type="text"
+        placeholder="Ваше сообщение..."
+        class="input w-full"
+        v-model="newMessageText"
+        @keyup.enter="sendMessageHandler"
+      />
       <button
         class="btn btn-outline btn-primary"
-        @click="sendMessage"
-        :disabled="!newMessage.trim()"
-        :class="{ 'opacity-50': !newMessage.trim() }"
+        @click="sendMessageHandler"
+        :disabled="!newMessageText.trim()"
+        :class="{ 'opacity-50': !newMessageText.trim() }"
       >
         <Icon name="mdi:send" class="text-2xl text-primary" />
       </button>
@@ -36,16 +63,30 @@
 </template>
 
 <script lang="ts" setup>
+  import dayjs from 'dayjs';
+
+  const route = useRoute();
   const { getMyGroups } = useGroupsService();
 
-  const groupId = useRoute().params.groupId as string;
-  const newMessage = ref('');
+  const {
+    connect,
+    disconnect,
+    isConnected,
+    sendMessage: sendSocketMessage,
+    joinGroup,
+    leaveGroup,
+    getMessages,
+    onNewMessage,
+    onMessagesHistory,
+    onGroupJoined,
+    onGroupLeft,
+    socket,
+  } = useSocket();
 
-  const sendMessage = () => {
-    newMessage.value = '';
-  };
+  const { getToken } = useToken();
 
-  const isLoading = ref(false);
+  // Состояние компонента
+  const isLoading = ref(true);
   const group = ref<{
     id: string;
     name: string;
@@ -53,20 +94,141 @@
     isPublic: boolean;
     memberCount: number;
   } | null>(null);
+  const messages = ref<any[]>([]);
+  const newMessageText = ref('');
+  const messagesContainer = ref<HTMLElement | null>(null);
+  const currentUserId = ref<string | null>(null);
 
-  const getGroupById = async () => {
-    const { data, error }: any = await getMyGroups();
-    isLoading.value = true;
-    if (error) {
-      console.error(error);
+  // Получаем ID группы из роута
+  const groupId = computed(() => route?.params?.groupId?.[0] as string);
+
+  // Функция прокрутки вниз
+  const scrollToBottom = () => {
+    nextTick(() => {
+      if (messagesContainer.value) {
+        messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
+      }
+    });
+  };
+
+  // Отправка сообщения в группу
+  const sendMessageHandler = () => {
+    if (newMessageText.value.trim()) {
+      const messageData = {
+        text: newMessageText.value,
+        groupId: groupId.value,
+      };
+      console.log('Отправляем сообщение в группу:', messageData);
+      sendSocketMessage(messageData);
+      newMessageText.value = '';
     }
-    const res = data?.groups.find((group: any) => group.id === groupId[0]);
-    group.value = res;
-    isLoading.value = false;
+  };
+
+  // Загрузка сообщений группы
+  const loadGroupMessages = () => {
+    if (isConnected.value) {
+      console.log('Запрашиваем сообщения для группы:', groupId.value);
+      getMessages({ groupId: groupId.value });
+    }
+  };
+
+  // Присоединение к группе
+  const joinGroupChat = () => {
+    if (isConnected.value) {
+      console.log('Присоединяемся к группе:', groupId.value);
+      joinGroup(groupId.value);
+    }
+  };
+
+  // Загрузка данных группы
+  const loadGroupData = async () => {
+    try {
+      const { data, error }: any = await getMyGroups();
+      isLoading.value = true;
+      console.log('Данные групп:', data);
+      if (error) {
+        console.error(error);
+      }
+      const res = data?.groups.find((group: any) => group.id === groupId.value);
+      console.log('Найденная группа:', res);
+      group.value = res;
+
+      // Получаем ID текущего пользователя из сессии
+      const { session } = useUserSession();
+      currentUserId.value = session.value?.user?.id || (session.value?.user as any)?._id;
+      console.log('ID текущего пользователя:', currentUserId.value);
+    } catch (error) {
+      console.error('Ошибка загрузки данных группы:', error);
+    } finally {
+      isLoading.value = false;
+    }
   };
 
   onMounted(async () => {
-    await getGroupById();
+    await loadGroupData();
+
+    const token = await getToken();
+    if (token) {
+      connect(token);
+
+      // Ждем подключения
+      watch(
+        () => isConnected.value,
+        (newVal) => {
+          if (newVal) {
+            console.log('Сокет подключен для группы');
+
+            // СНАЧАЛА подписываемся на события
+            if (socket.value) {
+              // Новое сообщение в группе
+              socket.value.on('newMessage', (message: any) => {
+                console.log('🔥 Получено новое сообщение:', message);
+                console.log('🔥 Текущая группа:', groupId.value);
+                console.log('🔥 ID группы в сообщении:', message.group?.id || message.group?._id);
+
+                // Проверяем, что сообщение для этой группы (используем message.group.id)
+                const messageGroupId = message.group?.id || message.group?._id;
+                if (messageGroupId === groupId.value) {
+                  console.log('✅ Добавляем сообщение в список');
+                  messages.value.push(message);
+                  scrollToBottom();
+                } else {
+                  console.log('❌ Сообщение не для этой группы');
+                }
+              });
+
+              // История сообщений группы
+              socket.value.on('messagesHistory', (data: any[]) => {
+                console.log('История сообщений группы получена:', data);
+                messages.value = data;
+                scrollToBottom();
+              });
+
+              // Успешное присоединение к группе
+              socket.value.on('groupJoined', (data: any) => {
+                console.log('Успешно присоединились к группе:', data);
+              });
+
+              // Покидание группы
+              socket.value.on('groupLeft', (data: any) => {
+                console.log('Покинули группу:', data);
+              });
+            }
+
+            // ПОТОМ запрашиваем сообщения (joinGroup убираем - уже член группы)
+            setTimeout(() => {
+              loadGroupMessages();
+            }, 100); // Небольшая задержка чтобы подписка успела сработать
+          }
+        },
+        { immediate: true }
+      );
+    }
+  });
+
+  onUnmounted(() => {
+    // Просто отключаемся от сокета (не покидаем группу)
+    disconnect();
   });
 </script>
 

@@ -9,6 +9,7 @@ export const useApiClient = () => {
       ...options
     })
 
+
     return { data, pending, error, refresh }
   }
 
@@ -105,12 +106,24 @@ export const useApi = () => {
         headers
       });
 
+      // Проверяем на ошибку токена
+      // console.log('🔧 DEBUG (apiCall): Ошибка:', response);
+
+
       // console.log('✅ DEBUG: Ответ получен:', response);
       return { data: response, error: null };
     } catch (error: any) {
-      // console.error('❌ DEBUG: Ошибка API запроса:', error);
+
       // console.error('❌ DEBUG: Детали ошибки:', error.data);
       const errorData = error.data || error.message || 'Unknown error';
+      console.error('❌ DEBUG: Ошибка API запроса:', errorData);
+      if (errorData && errorData.error === "Invalid or expired token") {
+        // const { logout } = useUserSession()
+        // await logout()
+        console.log('🔧 DEBUG (apiCall): Токен истек, выполняем logout');
+        useUserSession().clear();
+        navigateTo('/login');
+      }
       return { data: null, error: errorData };
     }
   };

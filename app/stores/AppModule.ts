@@ -11,6 +11,9 @@ interface MyUser {
 
 export const useAppStore = defineStore("app", () => {
   const { fetch, clear, loggedIn, user } = useUserSession(); // useUserSession без дженериков
+  const showAlert = ref(false);
+  const alertMessage = ref<any>(null);
+  const activeTab = ref('friends');
 
   const login = async (username: string, password: string) => {
     try {
@@ -95,5 +98,5 @@ export const useAppStore = defineStore("app", () => {
   // isAuthenticated теперь можно получить из loggedIn из useUserSession
   // const isAuthenticated = computed(() => loggedIn.value); // Или использовать loggedIn напрямую
 
-  return { user, login, logout, loggedIn }; // Возвращаем нужные свойства/методы
+  return { user, login, logout, loggedIn, showAlert, alertMessage, activeTab }; // Возвращаем нужные свойства/методы
 });
