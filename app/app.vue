@@ -9,7 +9,7 @@
       <NuxtPage />
     </div>
     <!-- MENU -->
-    <div class="h-10">Bottom</div>
+    <FooterMenu />
     <!-- <div class="toast toast-top w-full">
       <div class="alert alert-info">
         <span>New message arrived.</span>

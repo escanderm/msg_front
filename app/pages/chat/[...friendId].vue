@@ -44,7 +44,13 @@
     </div>
     <!-- input -->
     <div class="border-t-3 border-base-200 py-4 flex items-center gap-2 w-full">
-      <input type="text" placeholder="Ваше сообщение..." class="input w-full" v-model="newMessageText" />
+      <input
+        type="text"
+        placeholder="Ваше сообщение..."
+        class="input w-full"
+        v-model="newMessageText"
+        @keyup.enter="sendMessageHandler"
+      />
       <button
         class="btn btn-outline btn-primary"
         @click="sendMessageHandler"

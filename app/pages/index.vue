@@ -40,6 +40,7 @@
 
     if (!token.value) {
       console.error('Токен не найден');
+      navigateTo('/logout');
       return;
     }
     connect(token.value as string);
