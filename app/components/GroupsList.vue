@@ -12,17 +12,17 @@
 </template>
 
 <script lang="ts" setup>
+  import type { Group } from '../../shared/types';
+
   const { getMyGroups } = useGroupsService();
 
-  interface Group {
-    id: string;
-    name: string;
-  }
   const GroupsList = ref<Group[]>([]);
 
   const getGroupsData = async () => {
-    const { data, error }: any = await getMyGroups();
-    GroupsList.value = data?.groups;
+    const { data, error } = await getMyGroups();
+    if (data && !error) {
+      GroupsList.value = data.groups;
+    }
   };
 
   onMounted(async () => {

@@ -1,5 +1,6 @@
 import { $fetch } from 'ofetch'
 import { useNuxtApp } from '#app'
+import type { Group, CreateGroupData, CreateGroupResponse, GroupsResponse } from '../../shared/types'
 // Базовый API клиент
 export const useApiClient = () => {
   const config = useRuntimeConfig()
@@ -215,15 +216,30 @@ export const useGroupsService = () => {
   const api = useApi()
 
   const getAllGroups = async () => {
-    return await api.get('/api/groups/list')
+    return await api.get<GroupsResponse>('/api/groups/public')
   }
 
   const getMyGroups = async () => {
-    return await api.get('/api/groups/my')
+    return await api.get<GroupsResponse>('/api/groups/my')
+  }
+
+  const getMembers = async (groupId: string) => {
+    return await api.get(`/api/groups/members/${groupId}`)
+  }
+
+  const getGroupInfo = async (groupId: string) => {
+    return await api.get<Group>(`/api/groups/${groupId}`)
+  }
+
+  const createGroup = async (data: CreateGroupData) => {
+    return await api.post<CreateGroupResponse>('/api/groups/create', data)
   }
 
   return {
     getAllGroups,
-    getMyGroups
+    getMyGroups,
+    getMembers,
+    getGroupInfo,
+    createGroup
   }
 }

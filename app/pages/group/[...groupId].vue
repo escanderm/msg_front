@@ -1,5 +1,7 @@
 <template>
-  <div v-if="isLoading"><span class="loading loading-bars loading-xl"></span></div>
+  <div v-if="isLoading" class="h-full flex items-center justify-center">
+    <span class="loading loading-bars loading-xl"></span>
+  </div>
   <div v-else-if="group && !isLoading" class="h-full flex flex-col">
     <!-- header -->
     <div class="flex gap-4 items-start justify-between p-4 border-b-3 border-base-200 flex-shrink-0">
@@ -60,10 +62,36 @@
       </button>
     </div>
   </div>
+  <div v-else-if="notInGroup" class="h-full flex flex-col">
+    <!-- header -->
+    <div class="flex gap-4 items-start justify-between p-4 border-b-3 border-base-200 flex-shrink-0">
+      <div class="text-sm flex items-center gap-2 cursor-pointer mt-1 flex-shrink-0" @click="$router.back()">
+        <Icon name="mdi:arrow-left" class="text-xl text-accent" />
+        Назад
+      </div>
+      <div class="flex flex-col items-start gap-2" v-if="groupInfo">
+        <div class="flex items-center gap-2">
+          <div class="flex items-center justify-center bg-gray-300 size-8 rounded-full flex-shrink-0">
+            <Icon name="mdi:account-group" class="text-2xl text-accent" />
+          </div>
+          <div class="font-medium line-clamp-1 break-all">{{ groupInfo.name }}</div>
+        </div>
+        <div class="text-sm text-gray-500 text-right w-full line-clamp-1" v-if="groupInfo.description">
+          {{ groupInfo.description }}
+        </div>
+      </div>
+    </div>
+    <div class="p-4 text-center" v-if="groupInfo?.isPublic">Это открытая группа, хотите вступить ?</div>
+    <div class="p-4 flex items-center justify-center" v-if="groupInfo?.isPublic">
+      <button class="btn btn-outline btn-primary" @click="joinGroupChat">Вступить</button>
+    </div>
+    <div class="p-4 text-center" v-if="groupInfo && !groupInfo.isPublic">Эта группа закрытая</div>
+  </div>
 </template>
 
 <script lang="ts" setup>
   import dayjs from 'dayjs';
+  import type { Group } from '../../../shared/types';
 
   const route = useRoute();
   const { getMyGroups } = useGroupsService();
@@ -87,18 +115,13 @@
 
   // Состояние компонента
   const isLoading = ref(true);
-  const group = ref<{
-    id: string;
-    name: string;
-    description?: string;
-    isPublic: boolean;
-    memberCount: number;
-  } | null>(null);
+  const group = ref<Group | null>(null);
   const messages = ref<any[]>([]);
   const newMessageText = ref('');
   const messagesContainer = ref<HTMLElement | null>(null);
   const currentUserId = ref<string | null>(null);
-
+  const notInGroup = ref(false);
+  const groupInfo = ref<Group | null>(null);
   // Получаем ID группы из роута
   const groupId = computed(() => route?.params?.groupId?.[0] as string);
 
@@ -137,26 +160,41 @@
     if (isConnected.value) {
       console.log('Присоединяемся к группе:', groupId.value);
       joinGroup(groupId.value);
+      notInGroup.value = false;
+      groupInfo.value = null;
+      loadGroupData();
+      loadGroupMessages();
+      scrollToBottom();
     }
   };
 
   // Загрузка данных группы
   const loadGroupData = async () => {
     try {
-      const { data, error }: any = await getMyGroups();
+      const { data, error } = await getMyGroups();
       isLoading.value = true;
       console.log('Данные групп:', data);
       if (error) {
         console.error(error);
       }
-      const res = data?.groups.find((group: any) => group.id === groupId.value);
-      console.log('Найденная группа:', res);
-      group.value = res;
+      if (data) {
+        const res = data.groups.find((group) => group.id === groupId.value);
+        if (!res) {
+          console.log('Группа не найдена');
+          notInGroup.value = true;
+          const info = await useGroupsService().getGroupInfo(groupId.value);
+          console.log('Информация о группe:', info.data);
+          groupInfo.value = info.data;
+          return;
+        }
+        console.log('Найденная группа:', res);
+        group.value = res;
 
-      // Получаем ID текущего пользователя из сессии
-      const { session } = useUserSession();
-      currentUserId.value = session.value?.user?.id || (session.value?.user as any)?._id;
-      console.log('ID текущего пользователя:', currentUserId.value);
+        // Получаем ID текущего пользователя из сессии
+        const { session } = useUserSession();
+        currentUserId.value = session.value?.user?.id || (session.value?.user as any)?._id;
+        console.log('ID текущего пользователя:', currentUserId.value);
+      }
     } catch (error) {
       console.error('Ошибка загрузки данных группы:', error);
     } finally {

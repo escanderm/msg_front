@@ -14,7 +14,10 @@
         <Icon
           name="hugeicons:chatting-01"
           class="text-4xl text-gray-400"
-          :class="{ '!text-gray-100 text-5xl': $route.fullPath === '/' }"
+          :class="{
+            '!text-gray-100 text-5xl':
+              $route.fullPath === '/' || $route.fullPath.startsWith('/chat/') || $route.fullPath.startsWith('/group/'),
+          }"
         />
       </NuxtLink>
     </div>

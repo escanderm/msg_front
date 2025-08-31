@@ -23,6 +23,7 @@ export default defineNuxtConfig({
   pinia: {
     storesDirs: ["./stores/**"],
   },
+
   runtimeConfig: {
     public: {
       apiUrl: process.env.API_ORIGIN,
