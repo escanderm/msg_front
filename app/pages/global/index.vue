@@ -36,7 +36,7 @@
         <div
           v-for="group in groups"
           :key="group.id"
-          class="cursor-pointer flex w-full items-center gap-4"
+          class="cursor-pointer flex w-full items-center gap-4 mb-4"
           @click="navigateTo(`/group/${group.id}`)"
         >
           <Icon name="mdi:account-group" class="text-2xl text-accent" />

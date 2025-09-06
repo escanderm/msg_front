@@ -34,7 +34,7 @@
           @change="fieldsData.isPublic = !fieldsData.isPublic"
           disabled
         />
-        {{ fieldsData.isPublic ? 'Приватная группа' : 'Публичная группа' }}
+        {{ fieldsData.isPublic ? 'Публичная группа' : 'Закрытая группа' }}
       </label>
     </fieldset>
     <div class="mt-4 flex justify-between">
@@ -50,7 +50,7 @@
   const fieldsData = ref<CreateGroupData>({
     name: '',
     description: '',
-    isPublic: false,
+    isPublic: true,
   });
   const isNotOk = ref(true);
 
